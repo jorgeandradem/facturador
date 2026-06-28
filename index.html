@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FacturaGen Premium | Dashboard & Generador de Facturas</title>
+    
+    <!-- Google Fonts: Plus Jakarta Sans for ultra-modern thin-stroke typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- SheetJS for Excel import/export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <!-- Custom CSS Link -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- App Container -->
+    <div id="app" class="app-container">
+        
+        <!-- View 1: Dashboard View -->
+        <main id="dashboard-view" class="view-section active">
+            <header class="dashboard-header">
+                <div class="header-logo">
+                    <div class="logo-accent"></div>
+                    <div>
+                        <h1>FacturaGen <span class="badge-premium">Premium</span></h1>
+                        <p class="subtitle">Panel de control y facturación bilingüe moderna</p>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" id="btn-import-trigger">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                        Importar Excel / Sheets
+                    </button>
+                    <button class="btn btn-secondary" id="btn-export-all">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+                        Exportar Excel
+                    </button>
+                    <button class="btn btn-primary" id="btn-create-new">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        Nueva Factura
+                    </button>
+                </div>
+            </header>
+
+            <!-- Metrics Section -->
+            <section class="metrics-grid">
+                <div class="metric-card paste-blue">
+                    <div class="metric-info">
+                        <span class="metric-title">Facturado Total (EUR)</span>
+                        <h2 class="metric-value" id="metric-total-eur">0,00 €</h2>
+                    </div>
+                    <div class="metric-icon-bg">€</div>
+                </div>
+                <div class="metric-card paste-green">
+                    <div class="metric-info">
+                        <span class="metric-title">Valor Acordado (USD)</span>
+                        <h2 class="metric-value" id="metric-total-usd">$0.00</h2>
+                    </div>
+                    <div class="metric-icon-bg">$</div>
+                </div>
+                <div class="metric-card paste-purple">
+                    <div class="metric-info">
+                        <span class="metric-title">Total Facturas</span>
+                        <h2 class="metric-value" id="metric-count">0</h2>
+                    </div>
+                    <div class="metric-icon-bg">#</div>
+                </div>
+                <div class="metric-card paste-orange">
+                    <div class="metric-info">
+                        <span class="metric-title">Tasa de Cambio Promedio</span>
+                        <h2 class="metric-value" id="metric-avg-rate">0.0000</h2>
+                    </div>
+                    <div class="metric-icon-bg">⇄</div>
+                </div>
+            </section>
+
+            <!-- Invoices Table Section -->
+            <section class="table-container card-panel">
+                <div class="table-header">
+                    <h3>Registro de Facturas</h3>
+                    <div class="table-filters">
+                        <input type="text" id="search-input" placeholder="Buscar por número o cliente...">
+                        <button class="btn btn-secondary btn-small" id="btn-download-template">Descargar Plantilla Excel</button>
+                    </div>
+                </div>
+                <div class="responsive-table">
+                    <table class="modern-table">
+                        <thead>
+                            <tr>
+                                <th>Factura</th>
+                                <th>Fecha Emisión</th>
+                                <th>Cliente</th>
+                                <th>Total USD</th>
+                                <th>Tipo Cambio</th>
+                                <th>Total EUR</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoices-tbody">
+                            <!-- Injected by JS -->
+                            <tr class="empty-state-row">
+                                <td colspan="8">No hay facturas registradas. ¡Crea una nueva o importa un archivo Excel!</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <!-- View 2: Creator / Editor View (Side-by-side) -->
+        <div id="editor-view" class="view-section split-view">
+            
+            <!-- Left Side: Form Controls -->
+            <aside class="editor-sidebar scroll-container">
+                <header class="editor-sidebar-header">
+                    <button class="btn-back" id="btn-back-dashboard">
+                        <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                        Volver al Dashboard
+                    </button>
+                    <h2 id="editor-title">Nueva Factura</h2>
+                </header>
+
+                <form id="invoice-form" class="editor-form">
+                    
+                    <!-- Section 1: Emisor (Guardado localmente) -->
+                    <details class="form-section-details" open>
+                        <summary>Datos del Emisor <span class="summary-hint">(Se guarda automáticamente)</span></summary>
+                        <div class="form-group-grid">
+                            <div class="form-group col-span-2">
+                                <label for="emisor-nombre">Nombre Completo / Razón Social</label>
+                                <input type="text" id="emisor-nombre" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="emisor-nif">NIF / Identificación Fiscal</label>
+                                <input type="text" id="emisor-nif" required>
+                            </div>
+                            <div class="form-group col-span-2">
+                                <label for="emisor-direccion">Dirección Fiscal Completa</label>
+                                <textarea id="emisor-direccion" rows="3" required></textarea>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- Section 2: Factura Metadatos -->
+                    <details class="form-section-details" open>
+                        <summary>Datos del Registro</summary>
+                        <div class="form-group-grid">
+                            <div class="form-group">
+                                <label for="factura-numero">Número de Factura</label>
+                                <input type="text" id="factura-numero" placeholder="Ej: 2026-001" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="factura-fecha">Fecha de Emisión</label>
+                                <input type="date" id="factura-fecha" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="factura-estado">Estado de Pago</label>
+                                <select id="factura-estado">
+                                    <option value="Pagada">Pagada</option>
+                                    <option value="Pendiente">Pendiente</option>
+                                </select>
+                            </div>
+                            <div class="form-group flex-row-align">
+                                <button type="button" class="btn btn-secondary btn-small" id="btn-fetch-bce">
+                                    Consultar BCE
+                                </button>
+                                <span class="api-status" id="bce-status"></span>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- Section 3: Receptor (Cliente) -->
+                    <details class="form-section-details" open>
+                        <summary>Datos del Receptor (Cliente)</summary>
+                        <div class="form-group-grid">
+                            <div class="form-group col-span-2">
+                                <label for="receptor-nombre">Nombre Comercial / Empresa</label>
+                                <input type="text" id="receptor-nombre" placeholder="Nombre de la Contadora / Empresa en USA" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="receptor-taxid">Tax ID (EIN/SSN)</label>
+                                <input type="text" id="receptor-taxid" placeholder="EIN 12-3456789" required>
+                            </div>
+                            <div class="form-group col-span-2">
+                                <label for="receptor-direccion">Dirección Completa</label>
+                                <textarea id="receptor-direccion" rows="2" placeholder="Dirección de la Empresa en USA" required></textarea>
+                            </div>
+                            <div class="form-group col-span-2">
+                                <label for="receptor-pais">País</label>
+                                <input type="text" id="receptor-pais" value="ESTADOS UNIDOS / UNITED STATES" required>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- Section 4: Desglose de Servicios -->
+                    <details class="form-section-details" open>
+                        <summary>Desglose de Servicios</summary>
+                        <div class="services-wrapper">
+                            
+                            <!-- Item 1 -->
+                            <div class="service-item-box">
+                                <div class="item-header">
+                                    <h4>Línea de Servicio 1</h4>
+                                </div>
+                                <div class="form-group-grid">
+                                    <div class="form-group col-span-2">
+                                        <label for="item1-desc-es">Descripción en Español</label>
+                                        <textarea id="item1-desc-es" rows="2" placeholder="Servicios online de soporte administrativo..." required></textarea>
+                                        <small class="helper-text">Se traducirá al inglés simultáneamente</small>
+                                    </div>
+                                    <div class="form-group col-span-2">
+                                        <label for="item1-desc-en">Descripción en Inglés <span class="badge-auto" id="badge-auto-1" style="cursor:pointer;" title="Clic para forzar traducción">Auto</span></label>
+                                        <textarea id="item1-desc-en" rows="2" placeholder="Remote QuickBooks Consulting..." required></textarea>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="item1-cantidad">Cantidad</label>
+                                        <input type="number" id="item1-cantidad" min="1" value="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="item1-valor-usd">Valor (USD)</label>
+                                        <input type="number" id="item1-valor-usd" step="0.01" min="0" placeholder="800.00" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="item1-cambio">Tipo de Cambio <span class="badge-auto" id="badge-bce-1" title="Vinculado a la fecha de factura">BCE</span></label>
+                                        <input type="number" id="item1-cambio" step="0.0001" min="0" placeholder="0.9200" readonly style="background:var(--pastel-green-bg);cursor:not-allowed;font-weight:600;" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Importe Calculado</label>
+                                        <div class="read-only-box" id="item1-importe-eur">0,00 €</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Optional Item 2 Toggle -->
+                            <div class="form-group checkbox-align">
+                                <input type="checkbox" id="enable-item2">
+                                <label for="enable-item2">Añadir una segunda línea de servicio (Excepcional)</label>
+                            </div>
+
+                            <!-- Item 2 -->
+                            <div class="service-item-box hidden" id="service-item-2-box">
+                                <div class="item-header">
+                                    <h4>Línea de Servicio 2</h4>
+                                </div>
+                                <div class="form-group-grid">
+                                    <div class="form-group col-span-2">
+                                        <label for="item2-desc-es">Descripción en Español</label>
+                                        <textarea id="item2-desc-es" rows="2" placeholder="Servicio adicional en español..."></textarea>
+                                        <small class="helper-text">Se traducirá al inglés simultáneamente</small>
+                                    </div>
+                                    <div class="form-group col-span-2">
+                                        <label for="item2-desc-en">Descripción en Inglés <span class="badge-auto" id="badge-auto-2" style="cursor:pointer;" title="Clic para forzar traducción">Auto</span></label>
+                                        <textarea id="item2-desc-en" rows="2" placeholder="Additional services in English..."></textarea>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="item2-cantidad">Cantidad</label>
+                                        <input type="number" id="item2-cantidad" min="1" value="1">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="item2-valor-usd">Valor (USD)</label>
+                                        <input type="number" id="item2-valor-usd" step="0.01" min="0" placeholder="0.00">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="item2-cambio">Tipo de Cambio <span class="badge-auto" id="badge-bce-2" title="Vinculado a la fecha de factura">BCE</span></label>
+                                        <input type="number" id="item2-cambio" step="0.0001" min="0" placeholder="0.9200" readonly style="background:var(--pastel-green-bg);cursor:not-allowed;font-weight:600;">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Importe Calculado</label>
+                                        <div class="read-only-box" id="item2-importe-eur">0,00 €</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- Section 5: Impuestos -->
+                    <details class="form-section-details" open>
+                        <summary>Impuestos y Retenciones</summary>
+                        <div class="form-group-grid">
+                            <div class="form-group">
+                                <label for="iva-tasa">Tasa de IVA (%)</label>
+                                <input type="number" id="iva-tasa" min="0" max="100" value="0" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="irpf-tasa">Retención IRPF (%)</label>
+                                <input type="number" id="irpf-tasa" min="0" max="100" value="0" required>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- Section 6: Datos de Pago (Guardados localmente) -->
+                    <details class="form-section-details" open>
+                        <summary>Método de Pago <span class="summary-hint">(Se guarda automáticamente)</span></summary>
+                        <div class="form-group-grid">
+                            <div class="form-group">
+                                <label for="pago-metodo">Forma de Pago</label>
+                                <input type="text" id="pago-metodo" value="Transferencia Bancaria" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="pago-banco">Banco / Entidad</label>
+                                <input type="text" id="pago-banco" placeholder="Wise / Revolut Pro / Tu Banco en España" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="pago-swift">Código SWIFT / BIC</label>
+                                <input type="text" id="pago-swift" placeholder="Código SWIFT" required>
+                            </div>
+                            <div class="form-group col-span-2">
+                                <label for="pago-iban">IBAN / Cuenta ACH</label>
+                                <input type="text" id="pago-iban" placeholder="Tu IBAN o Datos de transferencia ACH local en USD" required>
+                            </div>
+                        </div>
+                    </details>
+                </form>
+
+                <div class="editor-actions">
+                    <button class="btn btn-secondary" id="btn-preview-pdf">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>
+                        Imprimir / PDF Nav.
+                    </button>
+                    <button class="btn btn-secondary" id="btn-save-pdf">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+                        Descargar PDF
+                    </button>
+                    <button class="btn btn-primary" id="btn-save-invoice">
+                        Guardar en Registro
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Right Side: A4 Live Preview -->
+            <section class="preview-area flex-center scroll-container">
+                <div class="preview-toolbar">
+                    <span class="toolbar-title">Previsualización A4 en Vivo</span>
+                    <div class="zoom-controls">
+                        <button class="zoom-btn" id="btn-zoom-out" title="Alejar (Zoom Out)">
+                            <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 13H5v-2h14v2z"/></svg>
+                        </button>
+                        <span class="zoom-indicator" id="zoom-level-text">100%</span>
+                        <button class="zoom-btn" id="btn-zoom-in" title="Acercar (Zoom In)">
+                            <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Paper Sheet (Sized for print preview) -->
+                <div class="a4-page-outer">
+                    <div class="a4-page" id="invoice-pdf-content">
+                        <div class="invoice-inner-border">
+                            
+                            <!-- Invoice Header -->
+                            <div class="invoice-header-row">
+                                <div class="header-emisor-block">
+                                    <h3 class="invoice-section-title">DATOS DEL EMISOR</h3>
+                                    <div class="emisor-details">
+                                        <div class="emisor-name" id="view-emisor-nombre">JORGE AUGUSTO ANDRADE MASCOBETTO</div>
+                                        <div>NIF: <span id="view-emisor-nif">Y9947804L</span></div>
+                                        <div id="view-emisor-direccion" class="multi-line-text">Domicilio Fiscal: PASSATGE DEL SAFAREIG, 13, 3RO. 1RA. 08130 SANTA PERPETUA DE MOGODA, BARCELONA ESPAÑA</div>
+                                    </div>
+                                </div>
+                                <div class="header-invoice-block">
+                                    <h1 class="main-invoice-title">FACTURA<br><span class="title-sub">INVOICE</span></h1>
+                                    <div class="invoice-metadata-card">
+                                        <h3 class="invoice-section-title right-align">DATOS DE LA FACTURA</h3>
+                                        <div class="metadata-row">
+                                            <span class="meta-label">Número de Factura:</span>
+                                            <span class="meta-value" id="view-factura-numero">2026-001</span>
+                                        </div>
+                                        <div class="metadata-row">
+                                            <span class="meta-label">Fecha de Emisión:</span>
+                                            <span class="meta-value" id="view-factura-fecha">28-06-2026</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Receptor Details -->
+                            <div class="invoice-receptor-row">
+                                <h3 class="invoice-section-title">DATOS DEL RECEPTOR</h3>
+                                <div class="receptor-details">
+                                    <div class="receptor-name" id="view-receptor-nombre">[Nombre de la Contadora / Empresa en USA]</div>
+                                    <div>Tax ID (EIN/SSN): <span id="view-receptor-taxid">[Tax ID de la empresa en Florida]</span></div>
+                                    <div id="view-receptor-direccion" class="multi-line-text">[Dirección Completa de la Empresa en Florida, USA]</div>
+                                    <div>País: <span id="view-receptor-pais">ESTADOS UNIDOS / UNITED STATES</span></div>
+                                </div>
+                            </div>
+
+                            <!-- Services Breakdown Table -->
+                            <div class="invoice-table-row">
+                                <h3 class="invoice-section-title">DESGLOSE DE SERVICIOS</h3>
+                                <table class="invoice-services-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="col-concepto">CONCEPTO / DESCRIPTION</th>
+                                            <th class="col-cantidad">CANTIDAD<br><span class="th-sub">/ QUANTITY</span></th>
+                                            <th class="col-precio">PRECIO UNIDAD<br><span class="th-sub">/ UNIT PRICE</span></th>
+                                            <th class="col-importe">IMPORTE<br><span class="th-sub">/ AMOUNT</span></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="view-services-tbody">
+                                        <!-- Will contain 1 or 2 rows -->
+                                        <tr>
+                                            <td class="col-concepto">
+                                                <div class="desc-es" id="view-item1-es">Servicios online de soporte administrativo y bookkeeping correspondientes al mes de agosto 2026.</div>
+                                                <div class="desc-en" id="view-item1-en">Remote QuickBooks Consulting and Independent Bookkeeping Services for August 2026.</div>
+                                            </td>
+                                            <td class="col-cantidad" id="view-item1-qty">1</td>
+                                            <td class="col-precio" id="view-item1-price">736,00 €</td>
+                                            <td class="col-importe" id="view-item1-amount">736,00 €</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Totals & Summary -->
+                            <div class="invoice-totals-row">
+                                <div class="totals-spacer"></div>
+                                <div class="totals-table-wrapper">
+                                    <h3 class="invoice-section-title right-align">RESUMEN Y TOTALES</h3>
+                                    <table class="invoice-totals-table">
+                                        <tr>
+                                            <td class="total-label">BASE IMPONIBLE:</td>
+                                            <td class="total-value" id="view-total-base">736,00 €</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="total-label">TIPO DE IVA:</td>
+                                            <td class="total-value" id="view-total-tasa-iva">0%</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="total-label">CUOTA DE IVA:</td>
+                                            <td class="total-value" id="view-total-cuota-iva">0,00 €</td>
+                                        </tr>
+                                        <tr id="view-row-irpf">
+                                            <td class="total-label">RETENCIÓN IRPF:</td>
+                                            <td class="total-value" id="view-total-irpf">0,00 €</td>
+                                        </tr>
+                                        <tr class="grand-total-row">
+                                            <td class="total-label grand-label">TOTAL FACTURA:</td>
+                                            <td class="total-value grand-value" id="view-total-factura">736,00 €</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Observations & Legal Notes -->
+                            <div class="invoice-observations-row">
+                                <h3 class="invoice-section-title">OBSERVACIONES / NOTES</h3>
+                                <ul class="observations-list" id="view-observations-list">
+                                    <li><strong>* ES:</strong> Operación no sujeta a IVA por aplicación del art. 69 de la Ley 37/1992 (Exportación de servicios).<br>
+                                        <strong>/ EN:</strong> Operation not subject to Spanish VAT pursuant to Article 69 of Spanish VAT Law 37/1992 (Export of services).</li>
+                                    <li class="obs-bold"><strong>* English Service Description:</strong> Services performed entirely outside the United States under the U.S.-Spain Tax Treaty.</li>
+                                    <li class="obs-bold"><strong>* Valor Total de la Factura / Total Invoice Value:</strong> <span id="view-obs-usd-val">$800.00 USD</span>.</li>
+                                    <li><strong>* Tipo de Cambio Aplicado / Exchange Rate:</strong> 1 USD = <span id="view-obs-exchange-rate">0,9200 EUR</span> (<span class="legal-small">Tipo oficial del Banco Central Europeo a la fecha de emisión</span>).</li>
+                                    <li><strong>* US Tax Note:</strong> Income is considered foreign-source to the United States; no U.S. tax withholding applies as per the Form W-8BEN on file.</li>
+                                </ul>
+                            </div>
+
+                            <!-- Payment Details -->
+                            <div class="invoice-payment-row">
+                                <h3 class="invoice-section-title">FORMA DE PAGO / PAYMENT METHOD</h3>
+                                <div class="payment-details">
+                                    <div class="payment-method-line" id="view-pago-metodo">Transferencia Bancaria</div>
+                                    <div class="payment-grid">
+                                        <div><strong>Banco:</strong> <span id="view-pago-banco">[Wise / Revolut Pro / Tu Banco en España]</span></div>
+                                        <div><strong>Código SWIFT/BIC:</strong> <span id="view-pago-swift">[Código SWIFT]</span></div>
+                                    </div>
+                                    <div class="iban-line"><strong>IBAN:</strong> <span id="view-pago-iban">[Tu IBAN o Datos de transferencia ACH local en USD]</span></div>
+                                </div>
+                            </div>
+                            
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Modal: Import Excel / Pasted text -->
+        <div id="import-modal" class="modal-backdrop">
+            <div class="modal-card card-panel">
+                <header class="modal-header">
+                    <h3>Importar Datos de Facturación</h3>
+                    <button class="modal-close" id="btn-modal-close">×</button>
+                </header>
+                <div class="modal-body">
+                    
+                    <!-- Tabs for Import Mode -->
+                    <div class="modal-tabs">
+                        <button class="modal-tab-btn active" id="tab-btn-file">Subir Archivo Excel/CSV</button>
+                        <button class="modal-tab-btn" id="tab-btn-paste">Pegar Copiado de Tabla</button>
+                    </div>
+
+                    <!-- Mode 1: File Upload -->
+                    <div class="tab-content active" id="tab-content-file">
+                        <div class="drop-zone" id="drop-zone">
+                            <svg class="drop-icon" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                            <p class="drop-text">Arrastra aquí tu archivo Excel (.xlsx, .xls) o CSV</p>
+                            <span class="drop-or">o</span>
+                            <label for="file-input" class="btn btn-secondary btn-small">Examinar Archivos</label>
+                            <input type="file" id="file-input" accept=".xlsx, .xls, .csv" class="hidden">
+                        </div>
+                        <div class="import-file-details hidden" id="file-info-container">
+                            <span class="file-name" id="file-name-display">nombre_archivo.xlsx</span>
+                            <button class="btn btn-secondary btn-small" id="btn-cancel-file">Cambiar</button>
+                        </div>
+                    </div>
+
+                    <!-- Mode 2: Paste Data -->
+                    <div class="tab-content" id="tab-content-paste">
+                        <p class="tab-instruction">Copia las celdas de tu hoja de Excel o Google Sheets (incluidos los encabezados) y pégalas en el área inferior:</p>
+                        <textarea id="paste-textarea" rows="8" placeholder="NumeroFactura&#9;FechaEmision&#9;ClienteNombre...&#9;&#10;2026-001&#9;2026-08-31&#9;QuickBooks Inc..."></textarea>
+                    </div>
+
+                    <div class="modal-actions">
+                        <button class="btn btn-secondary" id="btn-import-cancel">Cancelar</button>
+                        <button class="btn btn-primary" id="btn-import-submit" disabled>Procesar e Importar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- App Logic Script -->
+    <script src="app.js"></script>
+</body>
+</html>
